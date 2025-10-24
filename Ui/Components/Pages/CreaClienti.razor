@@ -1,0 +1,132 @@
+﻿@page "/clienti/crea"
+
+@using System.ComponentModel.DataAnnotations
+@using System.Net.Http.Json
+@using Microsoft.AspNetCore.Components.Forms
+@using Services
+
+
+@inject HttpClient Http
+@inject NavigationManager Navigation
+@inject ClientiStateService ClientiStateService
+
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h3 mb-0">Crea Nuovo Cliente</h1>
+        <a class="btn btn-outline-secondary" href="/clienti">Annulla</a>
+    </div>
+
+    @if (!string.IsNullOrEmpty(statusMessage))
+    {
+        <div class="alert @statusClass" role="alert" aria-live="polite">
+            @statusMessage
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            @* <EditForm EditContext="editContext" OnValidSubmit="HandleValidSubmit" FormName="CreaClientiForm" aria-busy="@isSubmitting"> *@
+            <EditForm Model="@model" OnSubmit="@Submit" FormName="CreaClientiForm">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="nome" class="form-label">Nome</label>
+                        <InputText id="nome" class="@GetFieldCss(nameof(model.Nome))" @bind-Value="model.Nome" />
+                        <ValidationMessage For="() => model.Nome" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="cognome" class="form-label">Cognome</label>
+                        <InputText id="cognome" class="@GetFieldCss(nameof(model.Cognome))" @bind-Value="model.Cognome" />
+                        <ValidationMessage For="() => model.Cognome" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="email" class="form-label">Email</label>
+                        <InputText id="email" type="email" class="@GetFieldCss(nameof(model.Email))" @bind-Value="model.Email" />
+                        <ValidationMessage For="() => model.Email" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="telefono" class="form-label">Telefono</label>
+                        <InputText id="telefono" inputmode="tel" class="@GetFieldCss(nameof(model.Telefono))" @bind-Value="model.Telefono" />
+                        <ValidationMessage For="() => model.Telefono" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="stato" class="form-label">Stato</label>
+                        <InputText id="stato" class="@GetFieldCss(nameof(model.Stato))" @bind-Value="model.Stato" />
+                        <ValidationMessage For="() => model.Stato" />
+                    </div>
+
+                    <div class="col-12">
+                        <label for="indirizzo" class="form-label">Indirizzo</label>
+                        <InputTextArea id="indirizzo" class="@GetFieldCss(nameof(model.Indirizzo))" @bind-Value="model.Indirizzo" Rows="3" />
+                        <ValidationMessage For="() => model.Indirizzo" />
+                    </div>
+                </div>
+
+               <div class="d-flex gap-2 mt-4">
+                    <button class="btn btn-primary" type="submit" disabled="@isSubmitting" aria-disabled="@isSubmitting" aria-busy="@isSubmitting">
+                        @if (isSubmitting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                            <span class="visually-hidden">Creazione in corso...</span>
+                            <span>Creazione...</span>
+                        }
+                        else
+                        {
+                            <span> Crea </span>
+                        }
+                    </button>
+                    <a class="btn btn-outline-secondary" href="/clienti">Annulla</a>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private const string ApiUrl = "api/clienti"; // URL relativo, HttpClient.BaseAddress dovrebbe essere configurato
+
+
+    private CreateClientModel model = new();
+    private EditContext? editContext;
+    private bool isSubmitting = false;
+    private string? statusMessage;
+    private string statusClass = "alert-success";
+
+
+    protected override void OnInitialized()
+    {
+        editContext = new EditContext(model);
+        editContext.OnFieldChanged += (sender, e) => StateHasChanged();
+    }
+
+    private async Task Submit(EditContext editContext)
+    {
+        await Http.PostAsJsonAsync("api/clienti", model);
+        Navigation.NavigateTo("/clienti");
+    }
+
+    private string GetFieldCss(string fieldName)
+    {
+        if (editContext is null) return "form-control";
+        var field = new FieldIdentifier(model, fieldName);
+        var hasErrors = editContext.GetValidationMessages(field).Any();
+        return hasErrors ? "form-control is-invalid" : "form-control";
+    }
+
+    private class CreateClientModel
+    {
+        public string Nome { get; set; } = string.Empty;
+        public string Cognome { get; set; } = string.Empty;
+        [EmailAddress(ErrorMessage = "Formato email non valido")]
+        public string Email { get; set; } = string.Empty;
+        public string Telefono { get; set; } = string.Empty;
+        public string Stato { get; set; } = string.Empty;
+        public string Indirizzo { get; set; } = string.Empty;
+    }
+}

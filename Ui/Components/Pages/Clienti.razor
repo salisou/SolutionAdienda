@@ -1,0 +1,284 @@
+﻿@page "/clienti"
+
+@using System.Net.Http.Json
+@using Services 
+@inject HttpClient Http
+@inject IJSRuntime JS
+@inject ClientiStateService ClientiStateService 
+@implements IDisposable
+
+<div class="container py-4">
+    <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between mb-3 gap-3">
+        <h1 class="h3 mb-0">Lista dei Clienti</h1>
+        <div class="d-flex gap-2">
+            <a class="btn btn-primary d-inline-flex align-items-center" href="/clienti/crea">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-plus-lg me-2" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M8 4a.5.5 0 0 1 .5.5V7.5H11.5a.5.5 0 0 1 0 1H8.5V11.5a.5.5 0 0 1-1 0V8.5H4.5a.5.5 0 0 1 0-1H7.5V4.5A.5.5 0 0 1 8 4z" />
+                </svg>
+                Nuovo Cliente
+            </a>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-6">
+                    <div class="input-group">
+                        <span class="input-group-text" id="search-addon" aria-hidden="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-search" viewBox="0 0 16 16">
+                                <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001l3.85 3.85a1 1 0 0 0 1.415-1.415l-3.85-3.85zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z" />
+                            </svg>
+                        </span>
+                        <input class="form-control" placeholder="Cerca per nome, cognome, email, stato, indirizzo" 
+                               aria-label="Cerca" aria-describedby="search-addon" 
+                               value="@query" @oninput="QueryChanged" />
+                        <button class="btn btn-outline-secondary" @onclick="ClearSearch" title="Azzera ricerca" type="button" aria-label="Azzera ricerca">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-x-lg" viewBox="0 0 16 16" aria-hidden="true">
+                                <path d="M2.146 2.146a.5.5 0 0 1 .708 0L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854a.5.5 0 0 1 0-.708z" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <select class="form-select" @onchange="SortByChanged" aria-label="Ordina per">
+                        <option value="Nome" selected="@(sortBy == "Nome")">Ordina: Nome (A→Z)</option>
+                        <option value="Stato" selected="@(sortBy == "Stato")">Ordina: Stato</option>
+                        <option value="Email" selected="@(sortBy == "Email")">Ordina: Email</option>
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-3 text-end">
+                    <small class="text-muted">Risultati: <strong>@filteredClientsTotal</strong></small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Nome</th>
+                        <th scope="col" class="d-none d-md-table-cell">Stato</th>
+                        <th scope="col">Email</th>
+                        <th scope="col" class="d-none d-sm-table-cell">Telefono</th>
+                        <th scope="col" style="width:120px" class="text-end">Azioni</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (filteredClients.Any())
+                    {
+                        foreach (var c in filteredClients)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@($"{c.Nome} {c.Cognome}")</div>
+                                    <div class="text-muted small d-md-none">@c.Indirizzo</div>
+                                </td>
+                                <td class="d-none d-md-table-cell">@c.Stato</td>
+                                <td><a href="mailto:@c.Email">@c.Email</a></td>
+                                <td class="d-none d-sm-table-cell">@c.Telefono</td>
+                                <td class="text-end">
+                                    <a class="btn btn-sm btn-outline-primary me-1" href="@($"/clienti/{c.Id}")" title="Dettagli">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" class="bi bi-info-circle" viewBox="0 0 16 16" aria-hidden="true">
+                                            <path d="M8 15A7 7 0 1 0 8 1a7 7 0 0 0 0 14zM8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0z" />
+                                            <path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 .874-.252 1.02-.598l.088-.416c.07-.336.152-.464.287-.464.194 0 .352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 .874-.252 1.02-.598l.088-.416" />
+                                        </svg>
+                                    </a>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => ConfirmDelete(c)" title="Elimina">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16" aria-hidden="true">
+                                            <path d="M5.5 5.5A.5.5 0 0 1 6 5h4a.5.5 0 0 1 .5.5v8a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5v-8zM4.118 4 4 4.059V5h8V4.059L11.882 4H4.118zM2.5 3a1 1 0 0 1 1-1h1l.5-.5h5L11.5 2h1a1 1 0 0 1 1 1v1H2.5V3z" />
+                                        </svg>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center py-5">
+                                <div class="mb-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="currentColor" class="bi bi-person-x mb-2 text-muted" viewBox="0 0 16 16" aria-hidden="true">
+                                        <path d="M6 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+                                        <path d="M14 7.5a.5.5 0 0 1 .5.5v.5a.5.5 0 0 1-.5.5H11.5l1.146 1.146a.5.5 0 0 1-.708.708L11 9.707 9.854 10.854a.5.5 0 0 1-.708-.708L10.293 9 9.146 7.854a.5.5 0 0 1 .708-.708L11 8.293 12.146 7.146a.5.5 0 0 1 .708 0z" />
+                                    </svg>
+                                </div>
+                                <div class="h6 mb-1">Nessun cliente trovato</div>
+                                <div class="text-muted mb-3">Aggiungi un nuovo cliente per iniziare a vedere i dati qui.</div>
+                                <a class="btn btn-primary" href="/clienti/crea">Crea primo cliente</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    private const string ApiUrl = "https://localhost:3001/api/clienti";
+
+    private string _query = string.Empty;
+    private string _sortBy = "Nome"; 
+    
+    List<ClienteDto> clienteDtos = new();
+
+    // Proprietà reattiva per query
+    private string query
+    {
+        get => _query;
+        set
+        {
+            if (_query != value)
+            {
+                _query = value;
+            }
+        }
+    }
+
+    // Proprietà reattiva per sortBy
+    private string sortBy
+    {
+        get => _sortBy;
+        set
+        {
+            if (_sortBy != value)
+            {
+                _sortBy = value;
+            }
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // **Sottoscrivi all'evento di notifica**
+        ClientiStateService.OnChange += HandleClientiChanged; 
+        
+        await LoadClientsAsync();
+    }
+    
+    // Metodo chiamato quando la lista deve aggiornarsi
+    private void HandleClientiChanged()
+    {
+        // InvokeAsync è necessario se l'evento è scatenato da un contesto non-UI
+        InvokeAsync(LoadClientsAsync);
+    }
+
+    // **Metodo di pulizia (IDisposable) per evitare memory leaks**
+    public void Dispose()
+    {
+        ClientiStateService.OnChange -= HandleClientiChanged;
+    }
+
+    private async Task LoadClientsAsync()
+    {
+        try
+        {
+            var result = await Http.GetFromJsonAsync<List<ClienteDto>>(ApiUrl);
+            clienteDtos = result ?? new List<ClienteDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Errore caricamento clienti: {ex.Message}");
+            clienteDtos = new List<ClienteDto>();
+        }
+        StateHasChanged(); // Aggiorna la lista
+    }
+
+    private void QueryChanged(ChangeEventArgs e)
+    {
+        query = e.Value?.ToString() ?? string.Empty;
+        StateHasChanged(); 
+    }
+
+    private void SortByChanged(ChangeEventArgs e)
+    {
+        sortBy = e.Value?.ToString() ?? "Nome";
+        StateHasChanged(); 
+    }
+
+    private IEnumerable<ClienteDto> filteredClients
+    {
+        get
+        {
+            var q = query?.Trim() ?? string.Empty;
+            var result = clienteDtos.AsEnumerable();
+
+            // 1. Filtraggio
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                result = result.Where(c =>
+                    (!string.IsNullOrEmpty(c.Nome) && c.Nome.Contains(q, StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrEmpty(c.Cognome) && c.Cognome.Contains(q, StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrEmpty(c.Email) && c.Email.Contains(q, StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrEmpty(c.Stato) && c.Stato.Contains(q, StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrEmpty(c.Indirizzo) && c.Indirizzo.Contains(q, StringComparison.OrdinalIgnoreCase))
+                );
+            }
+
+            // 2. Ordinamento
+            result = sortBy switch
+            {
+                "Stato" => result.OrderBy(c => c.Stato).ThenBy(c => c.Nome),
+                "Email" => result.OrderBy(c => c.Email).ThenBy(c => c.Nome),
+                _ => result.OrderBy(c => c.Nome).ThenBy(c => c.Cognome)
+            };
+
+            return result;
+        }
+    }
+
+    private int filteredClientsTotal => filteredClients.Count();
+    
+    private void ClearSearch()
+    {
+        query = string.Empty;
+        StateHasChanged(); 
+    }
+
+    private async Task ConfirmDelete(ClienteDto c)
+    {
+        if (c == null) return;
+
+        if (await JsConfirmAsync($"Eliminare il cliente '{c.Nome} {c.Cognome}'?"))
+        {
+            try
+            {
+                var resp = await Http.DeleteAsync($"{ApiUrl}/{c.Id}");
+                if (resp.IsSuccessStatusCode)
+                {
+                    // Forziamo il ricaricamento dei dati per l'aggiornamento
+                    await LoadClientsAsync(); 
+                }
+                else
+                {
+                    Console.Error.WriteLine($"Eliminazione fallita: {resp.StatusCode}");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"Errore durante DELETE: {ex.Message}");
+            }
+        }
+    }
+
+    private ValueTask<bool> JsConfirmAsync(string message)
+        => JS.InvokeAsync<bool>("confirm", message);
+
+
+    private record ClienteDto
+    {
+        public int Id { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public string Cognome { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Telefono { get; set; } = string.Empty;
+        public string Stato { get; set; } = string.Empty;
+        public string Indirizzo { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; }
+    }
+}
